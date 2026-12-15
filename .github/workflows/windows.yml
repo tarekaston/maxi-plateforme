@@ -27,7 +27,7 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           MAKENSIS=$(ls "/c/Program Files (x86)/NSIS/makensis.exe" "/c/Program Files/NSIS/makensis.exe" 2>/dev/null | head -1)
           echo "makensis: $MAKENSIS"
-          cd build && "$MAKENSIS" -V2 -DVERSION="$VERSION" installer.nsi
+          cd build && "$MAKENSIS" -INPUTCHARSET UTF8 -V3 -DVERSION="$VERSION" installer.nsi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: windows
