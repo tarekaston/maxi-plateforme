@@ -25,7 +25,7 @@ jobs:
       - name: Installateur
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          MAKENSIS=$(ls "/c/Program Files (x86)/NSIS/makensis.exe" "/c/Program Files/NSIS/makensis.exe" 2>/dev/null | head -1)
+          MAKENSIS=makensis; for p in "/c/Program Files (x86)/NSIS/makensis.exe" "/c/Program Files/NSIS/makensis.exe"; do if [ -f "$p" ]; then MAKENSIS="$p"; fi; done
           echo "makensis: $MAKENSIS"
           cd build && ("$MAKENSIS" -INPUTCHARSET UTF8 -V3 -DVERSION="$VERSION" installer.nsi > nsis.log 2>&1 || { tail -15 nsis.log | while IFS= read -r l; do echo "::error::$l"; done; exit 1; })
       - uses: softprops/action-gh-release@v2
