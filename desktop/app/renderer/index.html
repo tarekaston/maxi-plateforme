@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'none'">
+<title>MAXI Plateforme</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Connexion -->
+<section id="login" class="login hidden">
+  <form class="login-card" id="loginForm">
+    <div class="brand big"><span class="logo">M</span><div><b>MAXI</b><small>Plateforme interne</small></div></div>
+    <label>Identifiant<input id="lEmail" autocomplete="username" placeholder="nom.prenom@votresociete.com" required></label>
+    <label>Mot de passe<input id="lPwd" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary wide">Se connecter</button>
+    <p class="err" id="lErr"></p>
+    <p class="muted small">Les comptes des employés sont créés par l'administrateur de votre société.</p>
+    <p class="small center">Nouvelle société ? <a href="#" id="toSetup">Créer l'espace de votre société</a></p>
+    <p class="muted small" id="appVersion"></p>
+  </form>
+</section>
+
+<!-- Création de l'espace d'une nouvelle société -->
+<section id="setup" class="login hidden">
+  <form class="login-card wide-card" id="setupForm">
+    <div class="brand big"><span class="logo">M</span><div><b>MAXI</b><small>Nouvelle société</small></div></div>
+    <p class="small">Créez l'espace de messagerie de votre société et son <b>compte administrateur</b>. L'administrateur créera ensuite les comptes des employés dans le logiciel.</p>
+    <fieldset><legend>Société</legend>
+      <label>Nom de la société<input name="company" required placeholder="Ex. : MAXI INDUSTRIES"></label>
+      <label>Domaine des adresses<input name="domain" required placeholder="Ex. : maxi.com"></label>
+    </fieldset>
+    <fieldset><legend>Administrateur</legend>
+      <div class="row2"><label>Nom<input name="nom" required></label><label>Prénom<input name="prenom" required></label></div>
+      <label>Service<input name="service" placeholder="Direction, Qualité…"></label>
+      <div class="row2"><label>Mot de passe (8 car. min.)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Confirmer<input name="confirm" type="password" required minlength="8" autocomplete="new-password"></label></div>
+    </fieldset>
+    <p class="muted small">Votre identifiant sera : <b id="setupMail">nom.prenom@domaine</b></p>
+    <button class="btn primary wide">Créer l'espace de la société</button>
+    <p class="err" id="sErr"></p>
+    <p class="small center"><a href="#" id="toLogin">← J'ai déjà un compte</a></p>
+  </form>
+</section>
+
+<!-- Application -->
+<section id="app" class="hidden">
+  <header class="topbar">
+    <button class="icon-btn only-mobile" id="menuBtn" aria-label="Menu">☰</button>
+    <div class="brand"><span class="logo" id="coLogo">M</span><div><b id="coName">MAXI</b><small>MAXI Plateforme</small></div></div>
+    <div class="search"><input id="search" placeholder="Rechercher un mail, un expéditeur…"></div>
+    <button class="icon-btn" id="bellBtn" title="Notifications">🔔<span class="dot hidden" id="bellDot"></span></button>
+    <div class="user-menu">
+      <button class="avatar" id="avatarBtn"></button>
+      <div class="dropdown hidden" id="userDrop">
+        <div class="who"><b id="meName"></b><small id="meMail"></small></div>
+        <button data-act="pwd">Changer le mot de passe</button>
+        
+        <button data-act="archive">Archiver ma boîte</button>
+        <button data-act="refresh">Actualiser</button>
+        <button data-act="logout" class="danger">Se déconnecter</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <button class="btn primary wide compose-btn" id="composeBtn">✎ Nouveau message</button>
+      <nav id="folders">
+        <a data-folder="inbox"><span>📥 Boîte de réception</span><em id="cInbox"></em></a>
+        <a data-folder="unread"><span>✉️ Non lus</span></a>
+        <a data-folder="urgent"><span>🚨 Urgents</span><em id="cUrgent" class="red"></em></a>
+        <a data-folder="sent"><span>📤 Envoyés</span></a>
+        <a data-folder="trash"><span>🗑️ Corbeille</span><em id="cTrash"></em></a>
+        <hr>
+        <a data-view="annuaire"><span>👥 Utilisateurs</span></a>
+        <a data-view="admin" class="admin-only hidden"><span>🛡️ Administration</span></a>
+      </nav>
+      <div class="quota" id="quotaBox" title="Espace utilisé">
+        <div class="bar"><i id="quotaBar"></i></div>
+        <small id="quotaTxt"></small>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Vue messagerie -->
+      <div id="mailView" class="mail-view">
+        <div class="list-pane" id="listPane">
+          <div class="list-head">
+            <label class="chk"><input type="checkbox" id="selAll"></label>
+            <h2 id="folderTitle">Boîte de réception</h2>
+            <div class="bulk" id="bulk"></div>
+          </div>
+          <ul class="mail-list" id="mailList"></ul>
+        </div>
+        <article class="reader" id="reader"><div class="empty">Sélectionnez un message pour le lire</div></article>
+      </div>
+      <!-- Annuaire -->
+      <div id="annuaireView" class="page hidden">
+        <h2>Liste des utilisateurs</h2>
+        <input id="annSearch" class="filter" placeholder="Filtrer par nom, service…">
+        <div class="table-wrap"><table class="grid" id="annTable"></table></div>
+      </div>
+      <!-- Administration -->
+      <div id="adminView" class="page hidden">
+        <h2>Administration des comptes</h2>
+        <form class="card form-grid" id="newUserForm">
+          <h3>Créer un compte</h3>
+          <label>Nom<input name="nom" required></label>
+          <label>Prénom<input name="prenom" required></label>
+          <label>Service<input name="service" placeholder="Qualité, Production…"></label>
+          <label>Fonction<input name="fonction"></label>
+          <label>Mot de passe provisoire<input name="password" required minlength="8" id="newPwd"></label>
+          <label>Rôle<select name="role"><option value="user">Utilisateur</option><option value="admin">Administrateur</option></select></label>
+          <div class="span2 row">
+            <span class="muted small">Adresse générée : <b id="mailPreview">nom.prenom@…</b></span>
+            <button type="button" class="btn" id="genPwd">Générer un mot de passe</button>
+            <button class="btn primary">Créer le compte</button>
+          </div>
+        </form>
+        <div class="created hidden" id="createdBox"></div>
+        <div class="table-wrap"><table class="grid" id="adminTable"></table></div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- Rédaction -->
+<div class="modal hidden" id="composeModal">
+  <div class="compose">
+    <div class="compose-head"><b id="composeTitle">Nouveau message</b><button class="icon-btn" data-close>✕</button></div>
+    <div class="field"><span>À</span><div class="picker" id="pickTo"></div></div>
+    <div class="field"><span>CC</span><div class="picker" id="pickCc"></div></div>
+    <div class="field"><span>Objet</span><input id="cSubject" maxlength="250"></div>
+    <div class="field"><span>Priorité</span>
+      <div class="prio-choice">
+        <label><input type="radio" name="prio" value="0" checked> Normal</label>
+        <label class="p1"><input type="radio" name="prio" value="1"> Urgent</label>
+        <label class="p2"><input type="radio" name="prio" value="2"> Très urgent</label>
+      </div>
+    </div>
+    <div class="toolbar" id="toolbar">
+      <button data-cmd="undo" title="Annuler">↶</button><button data-cmd="redo" title="Rétablir">↷</button><i></i>
+      <select data-cmd="fontName" title="Police"><option value="Segoe UI">Segoe UI</option><option value="Arial">Arial</option><option value="Calibri">Calibri</option><option value="Times New Roman">Times New Roman</option><option value="Courier New">Courier New</option></select>
+      <select data-cmd="fontSize" title="Taille"><option value="2">Petit</option><option value="3" selected>Normal</option><option value="4">Grand</option><option value="5">Très grand</option></select><i></i>
+      <button data-cmd="bold" title="Gras"><b>G</b></button><button data-cmd="italic" title="Italique"><i>I</i></button>
+      <button data-cmd="underline" title="Souligné"><u>S</u></button><button data-cmd="strikeThrough" title="Barré"><s>ab</s></button>
+      <label class="color" title="Couleur du texte">A<input type="color" data-cmd="foreColor" value="#c00000"></label>
+      <label class="color hl" title="Surligner">▌<input type="color" data-cmd="hiliteColor" value="#ffff00"></label><i></i>
+      <button data-cmd="justifyLeft" title="Gauche">⯇</button><button data-cmd="justifyCenter" title="Centrer">≡</button><button data-cmd="justifyRight" title="Droite">⯈</button><i></i>
+      <button data-cmd="insertUnorderedList" title="Puces">•≡</button><button data-cmd="insertOrderedList" title="Numérotation">1≡</button>
+      <button data-cmd="link" title="Lien">🔗</button><i></i>
+      <button data-cmd="table" title="Insérer un tableau">▦ Tableau</button>
+      <span class="tbl-ops hidden" id="tblOps">
+        <button data-cmd="rowAdd" title="Ajouter une ligne">+ligne</button><button data-cmd="colAdd" title="Ajouter une colonne">+col</button>
+        <button data-cmd="rowDel" title="Supprimer la ligne">−ligne</button><button data-cmd="colDel" title="Supprimer la colonne">−col</button>
+      </span><i></i>
+      <button data-cmd="removeFormat" title="Effacer la mise en forme">⨯ format</button>
+    </div>
+    <div class="editor" id="editor" contenteditable="true"></div>
+    <div class="att-zone" id="attZone">
+      <label class="btn">📎 Joindre (Word, Excel, PowerPoint, image, PDF)
+        <input type="file" id="fileInput" multiple hidden accept=".doc,.docx,.xls,.xlsx,.xlsm,.csv,.ppt,.pptx,.pdf,.png,.jpg,.jpeg,.gif,.bmp,.webp,.txt,.zip">
+      </label>
+      <div class="att-list" id="attList"></div>
+    </div>
+    <div class="compose-foot">
+      <span class="err" id="cErr"></span>
+      <button class="btn" data-close>Annuler</button>
+      <button class="btn primary" id="sendBtn">Envoyer ➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tableau -->
+<div class="modal hidden" id="tableModal">
+  <form class="dialog" id="tableForm">
+    <h3>Insérer un tableau</h3>
+    <div class="row"><label>Lignes<input type="number" name="r" value="3" min="1" max="50"></label><label>Colonnes<input type="number" name="c" value="3" min="1" max="15"></label></div>
+    <label class="inline"><input type="checkbox" name="h" checked> Première ligne en en-tête</label>
+    <div class="row end"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Insérer</button></div>
+  </form>
+</div>
+
+<!-- Mot de passe -->
+<div class="modal hidden" id="pwdModal">
+  <form class="dialog" id="pwdForm">
+    <h3>Changer le mot de passe</h3>
+    <p class="muted small" id="pwdHint"></p>
+    <label>Mot de passe actuel<input type="password" name="current" required></label>
+    <label>Nouveau mot de passe (8 caractères min.)<input type="password" name="next" required minlength="8"></label>
+    <label>Confirmer<input type="password" name="confirm" required minlength="8"></label>
+    <p class="err" id="pErr"></p>
+    <div class="row end"><button type="button" class="btn" data-close id="pwdCancel">Annuler</button><button class="btn primary">Enregistrer</button></div>
+  </form>
+</div>
+
+<!-- Archivage -->
+<div class="modal hidden" id="archModal">
+  <div class="dialog">
+    <h3>📦 Archivage de la boîte</h3>
+    <p id="archMsg"></p>
+    <ol class="steps">
+      <li>Tous vos mails et pièces jointes sont copiés sur ce PC dans <b>Documents\<span id="archFolder"></span></b>.</li>
+      <li>Chaque mail est enregistré en page HTML avec ses fichiers, avec un sommaire <b>index.html</b>.</li>
+      <li>Une fois la copie terminée, les mails archivés sont retirés de la plateforme et l'espace est libéré.</li>
+    </ol>
+    <div class="quota hidden" id="archProg"><div class="bar"><i id="archBar"></i></div><small id="archTxt"></small></div>
+    <p class="err" id="aErr"></p>
+    <div class="row end">
+      <button class="btn" data-close id="archCancel">Plus tard</button>
+      <button class="btn primary" id="archGo">📦 Archiver maintenant</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modification utilisateur (admin) -->
+<div class="modal hidden" id="editModal">
+  <form class="dialog" id="editForm">
+    <h3 id="editTitle">Modifier</h3>
+    <label>Service<input name="service"></label>
+    <label>Fonction<input name="fonction"></label>
+    <label>Rôle<select name="role"><option value="user">Utilisateur</option><option value="admin">Administrateur</option></select></label>
+    <label class="inline"><input type="checkbox" name="active"> Compte actif</label>
+    <label>Nouveau mot de passe provisoire (laisser vide pour ne pas changer)<input name="password" minlength="8"></label>
+    <p class="err" id="eErr"></p>
+    <div class="row end"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div>
+  </form>
+</div>
+
+<div class="urgent-banner hidden" id="urgentBanner"></div>
+<div class="toasts" id="toasts"></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

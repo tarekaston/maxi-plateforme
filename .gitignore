@@ -1,0 +1,9 @@
+node_modules/
+desktop/dist/
+android/app/build/
+android/build/
+android/.gradle/
+android/app/src/main/assets/public/
+ios/App/App/public/
+ios/App/Pods/
+.DS_Store

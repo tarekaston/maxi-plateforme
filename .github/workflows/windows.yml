@@ -1,0 +1,26 @@
+name: Logiciel Windows (.exe)
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    defaults:
+      run: { working-directory: desktop }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Compilation de l'installateur
+        run: npx electron-builder --win nsis --x64 -c.win.signAndEditExecutable=true --publish never
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows
+          name: MAXI Plateforme — Windows
+          files: desktop/dist/*.exe
+          body: Installateur Windows de MAXI Plateforme.
