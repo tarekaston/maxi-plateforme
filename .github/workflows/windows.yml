@@ -20,10 +20,14 @@ jobs:
         run: npx electron-builder --win dir --x64 --publish never
       - name: Icône et version
         run: node build/set-icon.mjs "dist/win-unpacked/MAXI Plateforme.exe" build/icon.ico "$(node -p "require('./package.json').version")"
+      - name: Installation de NSIS
+        run: choco install nsis -y --no-progress
       - name: Installateur
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          cd build && "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DVERSION="$VERSION" installer.nsi
+          MAKENSIS=$(ls "/c/Program Files (x86)/NSIS/makensis.exe" "/c/Program Files/NSIS/makensis.exe" 2>/dev/null | head -1)
+          echo "makensis: $MAKENSIS"
+          cd build && "$MAKENSIS" -V2 -DVERSION="$VERSION" installer.nsi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: windows
