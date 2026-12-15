@@ -10,14 +10,20 @@ jobs:
   exe:
     runs-on: windows-latest
     defaults:
-      run: { working-directory: desktop }
+      run: { working-directory: desktop, shell: bash }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - name: Compilation de l'installateur
-        run: npx electron-builder --win nsis --x64 -c.win.signAndEditExecutable=true --publish never
+      - name: Application Windows
+        run: npx electron-builder --win dir --x64 --publish never
+      - name: Icône et version
+        run: node build/set-icon.mjs "dist/win-unpacked/MAXI Plateforme.exe" build/icon.ico "$(node -p "require('./package.json').version")"
+      - name: Installateur
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          cd build && "/c/Program Files (x86)/NSIS/makensis.exe" -V2 -DVERSION="$VERSION" installer.nsi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: windows
