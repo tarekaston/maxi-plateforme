@@ -18,11 +18,13 @@ android {
     }
     signingConfigs {
         release {
-            // Clé de signature de l'application (garder la même pour pouvoir installer les mises à jour)
-            storeFile file('maxi-release.keystore')
-            storePassword System.getenv('MAXI_KEYSTORE_PASSWORD') ?: 'MaxiPlateforme2026'
-            keyAlias 'maxi'
-            keyPassword System.getenv('MAXI_KEYSTORE_PASSWORD') ?: 'MaxiPlateforme2026'
+            // Clé de signature de l'application (garder la même pour pouvoir installer les mises à jour).
+            // La clé et son mot de passe ne sont jamais dans le dépôt : ils viennent des secrets GitHub
+            // MAXI_KEYSTORE_BASE64 et MAXI_KEYSTORE_PASSWORD (voir .github/workflows/android.yml).
+            storeFile file(System.getenv('MAXI_KEYSTORE_FILE') ?: 'maxi-release.keystore')
+            storePassword System.getenv('MAXI_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('MAXI_KEY_ALIAS') ?: 'maxi'
+            keyPassword System.getenv('MAXI_KEY_PASSWORD') ?: System.getenv('MAXI_KEYSTORE_PASSWORD')
         }
     }
     buildTypes {

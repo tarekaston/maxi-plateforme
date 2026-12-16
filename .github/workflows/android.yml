@@ -16,7 +16,21 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - run: npx cap sync android
+      - name: Clé de signature (secrets GitHub)
+        env:
+          MAXI_KEYSTORE_BASE64: ${{ secrets.MAXI_KEYSTORE_BASE64 }}
+          MAXI_KEYSTORE_PASSWORD: ${{ secrets.MAXI_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$MAXI_KEYSTORE_BASE64" ] || [ -z "$MAXI_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets MAXI_KEYSTORE_BASE64 et MAXI_KEYSTORE_PASSWORD manquants (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          # Accepte le fichier encodé par certutil (Windows) ou base64 : on retire les lignes -----BEGIN/END-----
+          printf '%s' "$MAXI_KEYSTORE_BASE64" | tr -d '\r' | grep -v -- '-----' | base64 -d > "$RUNNER_TEMP/maxi-release.keystore"
+          echo "MAXI_KEYSTORE_FILE=$RUNNER_TEMP/maxi-release.keystore" >> "$GITHUB_ENV"
       - name: Compilation de l'APK
+        env:
+          MAXI_KEYSTORE_PASSWORD: ${{ secrets.MAXI_KEYSTORE_PASSWORD }}
         run: cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - run: cp android/app/build/outputs/apk/release/app-release.apk MAXI-Plateforme.apk
       - uses: actions/upload-artifact@v4

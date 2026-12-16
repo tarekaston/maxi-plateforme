@@ -7,3 +7,7 @@ android/app/src/main/assets/public/
 ios/App/App/public/
 ios/App/Pods/
 .DS_Store
+# Clés de signature Android : jamais dans le dépôt
+*.keystore
+*.jks
+key.txt
