@@ -1,7 +1,8 @@
 name: Version web / iPhone
+# Lancement manuel uniquement (onglet Actions > Run workflow) tant que
+# GitHub Pages n'est pas activé : Settings > Pages > Source : GitHub Actions.
+# Une fois Pages activé, remettre « push: branches: [main] » pour publier à chaque push.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
