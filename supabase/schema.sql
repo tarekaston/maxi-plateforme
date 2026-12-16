@@ -331,3 +331,66 @@ end $$;
 --   table companies(name, domain unique, quota_bytes), profiles.company_id,
 --   my_company(), register_company(...) appelable sans compte, isolation par société
 --   (profils, envoi de mails, administration).
+-- =====================================================================
+-- v1.1.1 : sécurité (migrations secure_attachment_storage,
+--   suspended_users_lose_mail_access, move_purge_helpers_to_private_schema)
+--   1) Pièces jointes : un utilisateur ne peut plus lire ni effacer les fichiers
+--      d'un autre qui ne sont pas (encore) joints à un message. Seul celui qui a
+--      vidé le dernier exemplaire d'un message peut effacer ses fichiers orphelins.
+--   2) Un compte désactivé ne lit plus aucun mail, même avec un jeton encore valide.
+-- =====================================================================
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+create table if not exists private.purge_queue (
+  path text primary key,
+  user_id uuid not null,
+  queued_at timestamptz not null default now()
+);
+alter table private.purge_queue enable row level security;
+revoke all on private.purge_queue from anon, authenticated;
+
+create or replace function private.can_purge_file(p_name text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists(select 1 from private.purge_queue q where q.path = p_name and q.user_id = auth.uid())
+     and not exists(select 1 from public.attachments a where a.path = p_name) $$;
+revoke execute on function private.can_purge_file(text) from public, anon;
+grant execute on function private.can_purge_file(text) to authenticated;
+
+create or replace function public.purge_orphans() returns text[] language plpgsql security definer set search_path = '' as $$
+declare v_paths text[];
+begin
+  select coalesce(array_agg(distinct a.path), '{}') into v_paths from public.attachments a
+   where not exists(select 1 from public.mailbox b where b.message_id = a.message_id);
+  delete from public.messages m where not exists(select 1 from public.mailbox b where b.message_id = m.id);
+  select coalesce(array_agg(p), '{}') into v_paths from unnest(v_paths) p where not exists(select 1 from public.attachments a where a.path = p);
+  delete from private.purge_queue where queued_at < now() - interval '1 day';
+  if auth.uid() is not null then
+    insert into private.purge_queue(path, user_id) select p, auth.uid() from unnest(v_paths) p
+      on conflict (path) do update set user_id = excluded.user_id, queued_at = now();
+  end if;
+  return v_paths;
+end $$;
+revoke execute on function public.purge_orphans() from public, anon, authenticated;
+
+drop policy if exists maxi_att_select on storage.objects;
+create policy maxi_att_select on storage.objects for select to authenticated
+  using (bucket_id = 'attachments' and ((storage.foldername(name))[1] = (select auth.uid())::text
+         or public.can_read_file(name) or private.can_purge_file(name)));
+drop policy if exists maxi_att_delete on storage.objects;
+create policy maxi_att_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'attachments' and not public.file_in_use(name)
+         and ((storage.foldername(name))[1] = (select auth.uid())::text or private.can_purge_file(name)));
+
+alter policy p_mailbox_read on public.mailbox
+  using (user_id = (select auth.uid()) and (select public.is_active()));
+alter policy p_messages_read on public.messages
+  using ((select public.is_active()) and exists (select 1 from public.mailbox b where b.message_id = messages.id and b.user_id = (select auth.uid())));
+alter policy p_recipients_read on public.recipients
+  using ((select public.is_active()) and exists (select 1 from public.mailbox b where b.message_id = recipients.message_id and b.user_id = (select auth.uid())));
+alter policy p_attachments_read on public.attachments
+  using ((select public.is_active()) and exists (select 1 from public.mailbox b where b.message_id = attachments.message_id and b.user_id = (select auth.uid())));
+
+create or replace function public.can_read_file(p_name text) returns boolean language sql stable security definer set search_path = '' as $$
+  select public.is_active() and exists(select 1 from public.attachments a join public.mailbox b on b.message_id = a.message_id where a.path = p_name and b.user_id = auth.uid()) $$;
+-- mail_list, mail_get, mail_brief, archive_export : même définition qu'avant,
+-- avec « and public.is_active() » ajouté au filtre (mail_get refuse « Compte inactif. »).
