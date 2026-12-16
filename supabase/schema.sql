@@ -394,3 +394,6 @@ create or replace function public.can_read_file(p_name text) returns boolean lan
   select public.is_active() and exists(select 1 from public.attachments a join public.mailbox b on b.message_id = a.message_id where a.path = p_name and b.user_id = auth.uid()) $$;
 -- mail_list, mail_get, mail_brief, archive_export : même définition qu'avant,
 -- avec « and public.is_active() » ajouté au filtre (mail_get refuse « Compte inactif. »).
+-- v1.1.2 : inscription publique d'une société fermée (migration close_public_company_signup).
+--   Pour la rouvrir : grant execute on function public.register_company(text, text, text, text, text, text) to anon, authenticated;
+revoke execute on function public.register_company(text, text, text, text, text, text) from public, anon, authenticated;
